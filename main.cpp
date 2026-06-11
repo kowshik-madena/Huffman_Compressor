@@ -51,9 +51,50 @@ void generateCodes(Node* root, string code, unordered_map<char, string>& Huffman
     generateCodes(root->right, code + "1", HuffmanCodes);
 }
 
+void compressFile(const string& inFileName, const string& outFileName, unordered_map<char, string>& HuffmanCodes){
+    ifstream infile(inFileName);
+    ofstream outfile(outFileName, ios::binary);
+
+    if(!infile.is_open()){
+        cerr << "Error opening input file for compression" << endl;
+        return; 
+    }
+    if(!outfile.is_open()){
+        cerr << "Error opening output file for compression" << endl;
+        return;
+    }
+
+    unsigned char temp = 0;
+    int bit_count = 0;
+    char ch;
+
+    while(infile.get(ch)){
+        string code = HuffmanCodes[ch];
+        for(char bit : code){
+            temp = temp << 1;
+            if(bit=='1') temp = temp|1;
+            bit_count++;
+            if(bit_count==8){
+                outfile.put(temp);
+                temp = 0;
+                bit_count = 0;
+            }
+        }
+    }
+
+    if(bit_count){
+        temp = temp << (8-bit_count);
+        outfile.put(temp);
+    }
+
+    infile.close();
+    outfile.close();
+    cout << "File successfully compressed into " << outFileName << endl;
+}
+
 int main(){
-    string filename = "input.txt";
-    unordered_map<char, int> freq = FrequencyMap(filename);
+    string input_filename = "input.txt";
+    unordered_map<char, int> freq = FrequencyMap(input_filename);
     priority_queue<Node*, vector<Node*>, Compare> pq;
 
     for(auto const& it : freq){
@@ -82,6 +123,9 @@ int main(){
         }
         else cout << "'" << it.first << "'  :  " << it.second << endl;
     }
+
+    string output_filename = "compressed.bin";
+    compressFile(input_filename, output_filename, HuffmanCodes);
 
     return 0;
 }
