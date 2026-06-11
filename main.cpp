@@ -41,6 +41,16 @@ unordered_map<char, int> FrequencyMap(const string& filename){
     return freq;
 }
 
+void generateCodes(Node* root, string code, unordered_map<char, string>& HuffmanCodes){
+    if(!root) return;
+    if(root->left==nullptr && root->right==nullptr){
+        HuffmanCodes[root->ch] = code;
+        return;
+    }
+    generateCodes(root->left, code + "0", HuffmanCodes);
+    generateCodes(root->right, code + "1", HuffmanCodes);
+}
+
 int main(){
     string filename = "input.txt";
     unordered_map<char, int> freq = FrequencyMap(filename);
@@ -62,9 +72,16 @@ int main(){
     }
 
     Node* root = pq.top();
+    unordered_map<char, string> HuffmanCodes;
+    generateCodes(root, "", HuffmanCodes);
 
-    cout << "Huffman Tree successfully built in memory" << endl;
-    cout << "Root node frequency (total characters): " << root->freq << endl;
+    cout << "---Generated Huffman Codes---\n";
+    for(auto const& it : HuffmanCodes){
+        if(it.first=='\n'){
+            cout << "'\\n' :  " << it.second << endl;
+        }
+        else cout << "'" << it.first << "'  :  " << it.second << endl;
+    }
 
     return 0;
 }
