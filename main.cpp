@@ -92,6 +92,41 @@ void compressFile(const string& inFileName, const string& outFileName, unordered
     cout << "File successfully compressed into " << outFileName << endl;
 }
 
+void decompressFile(const string& inFileName, const string& outFileName, Node* root){
+    ifstream infile(inFileName, ios::binary);
+    ofstream outfile(outFileName);
+
+    if(!infile.is_open()){
+        cerr << "Error opening input file for decompression" << endl;
+        return;
+    }
+    if(!outfile.is_open()){
+        cerr << "Error opening output file for decompression" << endl;
+        return;
+    }
+
+    Node* curr = root;
+    int total_chars = root->freq, decoded_chars = 0, bit;
+    char byte;
+
+    while(infile.get(byte) && decoded_chars < total_chars){
+        for(int i=7; i>=0; i--){
+            bit = (byte >> i) & 1;
+            if(bit==0) curr = curr->left;
+            else curr = curr->right;
+            if(!curr->left && !curr->right){
+                outfile.put(curr->ch);
+                curr = root;
+                decoded_chars++;
+                if(decoded_chars == total_chars) break;
+            }
+        }
+    }
+    infile.close();
+    outfile.close();
+    cout << "File decompressed into " << outFileName << endl;
+}
+
 int main(){
     string input_filename = "input.txt";
     unordered_map<char, int> freq = FrequencyMap(input_filename);
@@ -126,6 +161,9 @@ int main(){
 
     string output_filename = "compressed.bin";
     compressFile(input_filename, output_filename, HuffmanCodes);
+
+    string decoded_filename = "decompressed.txt";
+    decompressFile(output_filename, decoded_filename, root);
 
     return 0;
 }
