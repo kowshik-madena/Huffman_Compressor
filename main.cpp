@@ -41,6 +41,27 @@ unordered_map<char, int> FrequencyMap(const string& filename){
     return freq;
 }
 
+Node* generateTree(unordered_map<char, int>& freq){
+    priority_queue<Node*, vector<Node*>, Compare> pq;
+
+    for(auto const& it : freq){
+        pq.push(new Node(it.first, it.second));
+    }
+
+    while(pq.size()!=1){
+        Node* left = pq.top();
+        pq.pop();
+        Node* right = pq.top();
+        pq.pop();
+        Node* top = new Node('\0', (left->freq + right->freq));
+        top->left = left;
+        top->right = right;
+        pq.push(top);
+    }
+
+    return pq.top();
+}
+
 void generateCodes(Node* root, string code, unordered_map<char, string>& HuffmanCodes){
     if(!root) return;
     if(root->left==nullptr && root->right==nullptr){
@@ -89,7 +110,6 @@ void compressFile(const string& inFileName, const string& outFileName, unordered
 
     infile.close();
     outfile.close();
-    cout << "File successfully compressed into " << outFileName << endl;
 }
 
 void decompressFile(const string& inFileName, const string& outFileName, Node* root){
@@ -124,46 +144,31 @@ void decompressFile(const string& inFileName, const string& outFileName, Node* r
     }
     infile.close();
     outfile.close();
-    cout << "File decompressed into " << outFileName << endl;
+}
+
+void freeTree(Node* root){
+    if(!root) return;
+    freeTree(root->left);
+    freeTree(root->right);
+    delete root;
 }
 
 int main(){
     string input_filename = "input.txt";
     unordered_map<char, int> freq = FrequencyMap(input_filename);
-    priority_queue<Node*, vector<Node*>, Compare> pq;
 
-    for(auto const& it : freq){
-        pq.push(new Node(it.first, it.second));
-    }
-
-    while(pq.size()!=1){
-        Node* left = pq.top();
-        pq.pop();
-        Node* right = pq.top();
-        pq.pop();
-        Node* top = new Node('\0', (left->freq + right->freq));
-        top->left = left;
-        top->right = right;
-        pq.push(top);
-    }
-
-    Node* root = pq.top();
+    Node* root = generateTree(freq);
+    
     unordered_map<char, string> HuffmanCodes;
     generateCodes(root, "", HuffmanCodes);
-
-    cout << "---Generated Huffman Codes---\n";
-    for(auto const& it : HuffmanCodes){
-        if(it.first=='\n'){
-            cout << "'\\n' :  " << it.second << endl;
-        }
-        else cout << "'" << it.first << "'  :  " << it.second << endl;
-    }
 
     string output_filename = "compressed.bin";
     compressFile(input_filename, output_filename, HuffmanCodes);
 
     string decoded_filename = "decompressed.txt";
     decompressFile(output_filename, decoded_filename, root);
+
+    freeTree(root);
 
     return 0;
 }
