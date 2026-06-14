@@ -1,6 +1,7 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include <map>
 #include <unordered_map>
 #include <queue>
 #include <vector>
@@ -26,25 +27,25 @@ struct Compare{
     }
 };
 
-unordered_map<char, int> FrequencyMap(const string& filename){
-    unordered_map<char, int> freq;
+map<char, int> FrequencyMap(const string& filename){
+    map<char, int> FreqMap;
     char ch;
-    ifstream file(filename);
+    ifstream file(filename, ios::binary);
 
     if(!(file.is_open())){
         cerr << "Error: Could not open the file " << filename << endl;
-        return freq;
+        return FreqMap;
     }
 
-    while(file.get(ch)) freq[ch]++;
+    while(file.read(&ch,1)) FreqMap[ch]++;
     file.close();
-    return freq;
+    return FreqMap;
 }
 
-Node* generateTree(unordered_map<char, int>& freq){
+Node* generateTree(map<char, int>& FreqMap){
     priority_queue<Node*, vector<Node*>, Compare> pq;
 
-    for(auto const& it : freq){
+    for(auto const& it : FreqMap){
         pq.push(new Node(it.first, it.second));
     }
 
@@ -72,8 +73,15 @@ void generateCodes(Node* root, string code, unordered_map<char, string>& Huffman
     generateCodes(root->right, code + "1", HuffmanCodes);
 }
 
-void compressFile(const string& inFileName, const string& outFileName, unordered_map<char, string>& HuffmanCodes){
-    ifstream infile(inFileName);
+void freeTree(Node* root){
+    if(!root) return;
+    freeTree(root->left);
+    freeTree(root->right);
+    delete root;
+}
+
+void compressFile(const string& inFileName, const string& outFileName, unordered_map<char, string>& HuffmanCodes, map<char, int>& FreqMap){
+    ifstream infile(inFileName, ios::binary);
     ofstream outfile(outFileName, ios::binary);
 
     if(!infile.is_open()){
@@ -85,11 +93,18 @@ void compressFile(const string& inFileName, const string& outFileName, unordered
         return;
     }
 
+    int map_size = FreqMap.size();
+    outfile.write(reinterpret_cast<const char*>(&map_size), sizeof(map_size));
+    for(auto const& it : FreqMap){
+        outfile.put(it.first);
+        outfile.write(reinterpret_cast<const char*>(&(it.second)), sizeof(it.second));
+    }
+
     unsigned char temp = 0;
     int bit_count = 0;
     char ch;
 
-    while(infile.get(ch)){
+    while(infile.read(&ch, 1)){
         string code = HuffmanCodes[ch];
         for(char bit : code){
             temp = temp << 1;
@@ -112,9 +127,9 @@ void compressFile(const string& inFileName, const string& outFileName, unordered
     outfile.close();
 }
 
-void decompressFile(const string& inFileName, const string& outFileName, Node* root){
+void decompressFile(const string& inFileName, const string& outFileName){
     ifstream infile(inFileName, ios::binary);
-    ofstream outfile(outFileName);
+    ofstream outfile(outFileName, ios::binary);
 
     if(!infile.is_open()){
         cerr << "Error opening input file for decompression" << endl;
@@ -125,11 +140,23 @@ void decompressFile(const string& inFileName, const string& outFileName, Node* r
         return;
     }
 
+    int map_size;
+    infile.read(reinterpret_cast<char*>(&map_size), sizeof(map_size));
+    map<char, int> FreqMap;
+    char ch;
+    int freq;
+    for(int i=0; i<map_size; i++){
+        infile.read(&ch,1);
+        infile.read(reinterpret_cast<char*>(&freq), sizeof(freq));
+        FreqMap[ch] = freq;
+    }
+
+    Node* root = generateTree(FreqMap);
     Node* curr = root;
     int total_chars = root->freq, decoded_chars = 0, bit;
     char byte;
 
-    while(infile.get(byte) && decoded_chars < total_chars){
+    while(infile.read(&byte,1) && decoded_chars < total_chars){
         for(int i=7; i>=0; i--){
             bit = (byte >> i) & 1;
             if(bit==0) curr = curr->left;
@@ -144,31 +171,34 @@ void decompressFile(const string& inFileName, const string& outFileName, Node* r
     }
     infile.close();
     outfile.close();
-}
-
-void freeTree(Node* root){
-    if(!root) return;
-    freeTree(root->left);
-    freeTree(root->right);
-    delete root;
-}
-
-int main(){
-    string input_filename = "input.txt";
-    unordered_map<char, int> freq = FrequencyMap(input_filename);
-
-    Node* root = generateTree(freq);
-    
-    unordered_map<char, string> HuffmanCodes;
-    generateCodes(root, "", HuffmanCodes);
-
-    string output_filename = "compressed.bin";
-    compressFile(input_filename, output_filename, HuffmanCodes);
-
-    string decoded_filename = "decompressed.txt";
-    decompressFile(output_filename, decoded_filename, root);
-
     freeTree(root);
+}
+
+int main(int argc, char* argv[]){
+    if(argc!=4){
+        cout << "Usage: ./huffzip [compress/decompress] [input_file] [output_file]" << endl;
+        return 1;
+    }
+
+    string mode, input_filename, output_filename;
+    mode = argv[1];
+    input_filename = argv[2];
+    output_filename = argv[3];
+
+    if(mode=="compress"){
+        map<char, int> FreqMap = FrequencyMap(input_filename);
+        Node* root = generateTree(FreqMap);
+        unordered_map<char, string> HuffmanCodes;
+        generateCodes(root, "", HuffmanCodes);
+        compressFile(input_filename, output_filename, HuffmanCodes, FreqMap);
+        freeTree(root);
+    }
+    else{
+        if(mode=="decompress"){
+            decompressFile(input_filename, output_filename);
+        }
+        else cout << "Invalid mode. Use 'compress' or 'decompress'." << endl;
+    }
 
     return 0;
 }
